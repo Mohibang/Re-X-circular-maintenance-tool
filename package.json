@@ -1,0 +1,13 @@
+{
+  "name": "rex-circular-maintenance-tool",
+  "version": "13.2.0",
+  "description": "Decision tool for choosing Re-X interventions (cleaning, repair, refurbishment, remanufacturing, replacement) for degraded diesel engine components on economic and environmental grounds.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/condition.test.js && node tests/v13.test.js"
+  },
+  "author": "Mohib Abbasi",
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
