@@ -13,7 +13,7 @@ const RESEARCH_GROUPS=[[0,1],[2,3]]
 function make(tag,cls='',str=''){const n=document.createElement(tag);n.className=cls;n.innerHTML=str;return n}
 const ico=(n,c)=>window.rexIcons?window.rexIcons.icon(n,c):''
 function button(label,fn){const b=make('button');b.textContent=label;b.onclick=fn;return b}
-const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X · 14</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
+const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X · 14.1</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
 main.before(header);header.querySelector('#tools').append(reset);reset.textContent='Reset component'
 const heading=make('div','heading','<h1></h1><div id="context"></div>'),steps=make('nav','steps'),layout=make('div','layout'),stage=make('div','stage'),aside=make('aside'),footer=make('div','footer')
 steps.setAttribute('aria-label','Workspace sections')

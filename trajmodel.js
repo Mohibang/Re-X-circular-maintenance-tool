@@ -6,7 +6,7 @@
 // CO2e, and replacement is one of the options.
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.rexTraj=api})(typeof self!=='undefined'?self:this,function(){
 'use strict';
-const VERSION='14.0.0';
+const VERSION='14.1.0';
 const ACTIONS=['continue','repair','refurb','reman','replace'];
 const LABEL={continue:'Keep running',repair:'Repair',refurb:'Refurbish',reman:'Remanufacture',replace:'Replace with new'};
 const SHORT={continue:'Keep',repair:'Repair',refurb:'Refurb',reman:'Reman',replace:'New'};
@@ -39,6 +39,36 @@ const PARTS={
   names:{repair:'Clean deposits, desulfate',refurb:'Refurbish catalyst',reman:'Remanufactured catalyst',replace:'New catalyst'}}
 };
 const CASES=['low','central','high'];
+// Service and part footprints, kg CO2e per event. 'thesis' = the workbooks above; 'research' = the
+// literature values from the RE-X research reports (grades: B reviewed LCA, C modelled or vendor, D assumption).
+const FOOTPRINTS={
+ thesis:Object.fromEntries(Object.entries(PARTS).map(([k,p])=>[k,Object.assign({},p.co2)])),
+ research:{
+  DPF:{repair:3,refurb:8.3,reman:10.1,replace:137},
+  CAC:{repair:9.5,refurb:19,reman:28.5,replace:95},
+  EGR:{repair:1.24,refurb:2.48,reman:4.3,replace:10.1},
+  SCR:{repair:3,refurb:17,reman:33,replace:167}}
+};
+// Wear: 'thesis' = the workbooks (maximum penalties from Huang et al. 2019 fault cases);
+// 'research' = gradual-wear values from the RE-X research reports. Residuals are shares of the maximum
+// left after each service [good, typical, poor].
+const WEAR={
+ research:{
+  DPF:{pmax:0.017,onset:250,full:4500,res:{repair:[0.3,0.45,0.6],refurb:[0.04,0.15,0.3],reman:[0.025,0.05,0.075]},
+   src:'B · ~1.7% at the 4,500 h ash limit (0.7–6%; Cummins ISB6.7 ash ageing, Tracy 2021); air-pulse removes ~55% of ash, thermal ~85% (SAE 2006-01-3256; FPInnovations)'},
+  CAC:{pmax:0.015,onset:500,full:4500,res:{repair:[0.1,0.3,0.7],refurb:[0.075,0.15,0.225],reman:[0.025,0.05,0.075]},
+   src:'C · ~0.75% per 0.1 loss of effectiveness, ≈0.20 loss at the IMT derate (Caterpillar E539); a flush restores ~70% (0.3–0.9, assumption)'},
+  EGR:{pmax:0.01,onset:0,full:250,res:{repair:[0.125,0.25,0.375],refurb:[0.075,0.15,0.225],reman:[0.025,0.05,0.075]},
+   src:'D · ~1% at the fouling plateau (0.5–2%); coolers reach the plateau within 5–80 h (Sobh 2011; ORNL), so a clean re-fouls within the first block'},
+  SCR:{pmax:0.003,onset:1000,full:8000,res:{repair:[0.5,0.7,0.9],refurb:[0.3,0.55,0.8],reman:[0.1,0.4,0.7]},
+   src:'B · aged catalyst with dosing working costs 0–0.5% fuel (mechanism; Deka et al., ORNL/Cummins); EU durability anchor 8,000 h; desulfation restores ~30%, re-coating ~60%'}}
+};
+const FOOTPRINT_SOURCES={
+ DPF:{repair:'C · lower end of the cleaning-service range (DPF life policy page)',refurb:'B · cleaned DPF incl. wash, dry, test and transport (Yoshimura et al. 2024)',reman:'C · 8.3 kg × 1.22 cores per good unit (Yoshimura 2024; Chalmers/Volvo 2026)',replace:'B/C · 126 kg hardware (Yoshimura 2024) + 0.63 g PGM, half newly mined (ICCT 2021; IPA LCA-3)'},
+ CAC:{repair:'D · thesis ratio to new (10%)',refurb:'D · thesis ratio to new (20%)',reman:'D · thesis ratio to new (30%)',replace:'C · 9.0 kg aluminium at the EU use mix (10.1 kg CO₂e/kg) + 0.5 kg steel, rolling included (European Aluminium EPR 2024; thesis masses)'},
+ EGR:{repair:'D · thesis value',refurb:'D · thesis value',reman:'B · remanufactured EGR valve, reviewed LCA (BORG Automotive / Linköping, α 0.43)',replace:'B · new EGR valve, same study (ecoinvent 3.8)'},
+ SCR:{repair:'D · cleaning, as for a DPF clean',refurb:'D · about 10% of new',reman:'C · about 20% of new (Cat Reman: 65–87% lower GHG)',replace:'D · ~12.6 kg CO₂e/kg (Yoshimura 2024) × 12.5 kg catalyst + 0.25 g ASC platinum, newly mined (ICCT 2021; IPA LCA-3)'}
+};
 
 // Penalty at hours `age` since the last restoration that left `R` (thesis law: flat to the onset,
 // then a straight rise to the maximum at `full` hours).
@@ -56,6 +86,8 @@ function ageFor(p,R,c){
 
 function settings(o){
  const part=PARTS[o.part]?o.part:'DPF',base=JSON.parse(JSON.stringify(PARTS[part]));
+ if(o.footprints&&FOOTPRINTS[o.footprints])base.co2=Object.assign({},FOOTPRINTS[o.footprints][part]);
+ if(o.wear==='research'){const wv=WEAR.research[part];base.pmax=wv.pmax;base.onset=wv.onset;base.full=wv.full;for(const a in wv.res)base.resid[a]=wv.res[a].map(f=>f*wv.pmax)}
  const c=Object.assign(base,o.component||{});
  const m=Object.assign({},MACHINE,o.machine||{});
  const caseIx=Math.max(0,CASES.indexOf(o.case||'central'));
@@ -173,7 +205,7 @@ function run(o){
 // rows: 'remaining' hours left in the plan, 'restoration' residual multiplier, 'prodValue' €/machine hour,
 // 'newCo2' footprint of a new part as a multiple of its current value.
 function map(o,rowsKind,objective){
- const c=PARTS[o.part]||PARTS.DPF,pmax=(o.component&&o.component.pmax)||c.pmax;
+ const c=PARTS[o.part]||PARTS.DPF,pmax=(o.component&&o.component.pmax)||settings(Object.assign({},o,{component:undefined})).c.pmax;
  const cols=[];for(let i=0;i<=10;i++)cols.push(pmax*i/10);
  const rowDefs={remaining:[500,1000,1500,3000,4500,6000,8000,10000],restoration:[0,0.25,0.5,0.75,1,1.5,2,3],prodValue:[0,25,50,100,150,250,400],newCo2:[1,2,5,10,25,50,100]}[rowsKind]||[];
  const grid=rowDefs.map(r=>cols.map(p=>{
@@ -181,18 +213,18 @@ function map(o,rowsKind,objective){
   if(rowsKind==='remaining'){q.horizon=(+o.t0||0)+r}
   if(rowsKind==='prodValue')q.prodValue=r;
   if(rowsKind==='restoration'){const base=JSON.parse(JSON.stringify((o.component&&o.component.resid)||c.resid));for(const a in base)base[a]=base[a].map(v=>Math.min(pmax,v*r));q.component=Object.assign({},o.component||{},{resid:base})}
-  if(rowsKind==='newCo2'){const co2=Object.assign({},c.co2,(o.component&&o.component.co2)||{});co2.replace*=r;q.component=Object.assign({},o.component||{},{co2})}
+  if(rowsKind==='newCo2'){const co2=Object.assign({},(o.footprints&&FOOTPRINTS[o.footprints]?FOOTPRINTS[o.footprints][o.part]:null)||c.co2,(o.component&&o.component.co2)||{});co2.replace*=r;q.component=Object.assign({},o.component||{},{co2})}
   const S=settings(q);return solve(S).best.acts[0];
  }));
  return{cols,rows:rowDefs,grid,rowsKind};
 }
 // Lowest extra fuel now at which acting beats keeping running, for CO2e and for cost.
 function threshold(o){
- const c=PARTS[o.part]||PARTS.DPF,pmax=(o.component&&o.component.pmax)||c.pmax,out={};
+ const pmax=(o.component&&o.component.pmax)||settings(Object.assign({},o,{component:undefined})).c.pmax,out={};
  for(const obj of ['co2','company']){out[obj]=null;
   for(let i=0;i<=40;i++){const p=pmax*i/40,S=settings(Object.assign({},o,{pNow:p,objective:obj})),a=solve(S).best.acts[0];if(a!=='continue'){out[obj]={pNow:p,action:a};break}}}
  return out;
 }
 
-return{VERSION,ACTIONS,LABEL,SHORT,MACHINE,PARTS,CASES,penalty,ageFor,settings,solve,play,run,map,threshold};
+return{VERSION,ACTIONS,LABEL,SHORT,MACHINE,PARTS,CASES,FOOTPRINTS,FOOTPRINT_SOURCES,WEAR,penalty,ageFor,settings,solve,play,run,map,threshold};
 });

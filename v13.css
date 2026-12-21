@@ -185,3 +185,5 @@ html.dark #trajSection svg.chart path.tr-ref{stroke:#b39ddb}
 html.dark #trajSection svg.chart path.tr-rem{stroke:#5fd0e4}
 html.dark #trajSection svg.chart path.tr-new{stroke:#f5b25a}
 html.dark #trajSection svg.chart path.tr-th{stroke:#9bb2b1}
+.trsrch{margin:14px 0 4px;font-size:.92rem}
+ul.trsrc{margin:0;padding-left:18px;font-size:.86rem;color:var(--muted,#4d6265);line-height:1.45}

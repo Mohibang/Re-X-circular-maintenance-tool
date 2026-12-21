@@ -17,7 +17,7 @@ const SRC={DPF:'Thesis model, DPF_CBM workbook (DPF_INPUTS). Prices from the DPF
 const part=()=>{const c=$('component');return c&&T.PARTS[c.value]?c.value:'DPF'};
 const over={};            // your changes to component values, per component
 const KEEP=['trT0','trP','trR','trNrep','trNref','trNrem','trSref','trSrem'],held={};   // inputs at the check, per component
-let last=null,timer=0,shown='';
+let last=null,timer=0,shown='',shownSet='';
 
 const fld=(id,label,unit,val,extra='')=>'<label for="'+id+'">'+label+'<span class="v13inp"><input type="number" step="any" id="'+id+'" value="'+val+'"'+extra+'>'+(unit?'<small>'+unit+'</small>':'')+'</span></label>';
 root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</span></h2>'+
@@ -34,6 +34,7 @@ root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</sp
  '<fieldset><legend>Plan</legend><div class="grid">'+
   fld('trH','Plan to engine hour','h',10000,' min="0"')+fld('trI','Next checks every','h',1500,' min="250" step="250"')+
   '<label for="trObj">Decide on<select id="trObj"><option value="social">Total cost, including carbon (€)</option><option value="company">Company cost only (€)</option><option value="co2">CO₂e only (kg)</option></select></label>'+
+  '<label for="trSet">Values<select id="trSet"><option value="thesis|thesis">Thesis workbooks</option><option value="thesis|research" selected>Thesis wear, researched footprints</option><option value="research|research">Research update: gradual wear and footprints</option></select></label>'+
   '<label for="trCase">Restoration quality<select id="trCase"><option value="low">Good (low residual)</option><option value="central" selected>Typical</option><option value="high">Poor (high residual)</option></select></label>'+
   fld('trFuel','Diesel price','€/L',1.5,' min="0"').replace('</label>',' <small class="v13sync" id="trFuel_s">From Setup</small></label>')+
   fld('trCarbon','Carbon value','€/t CO₂e',122,' min="0"')+fld('trProd','Value of one machine hour','€/h',100,' min="0"')+
@@ -47,31 +48,34 @@ root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</sp
  '<div class="grid v13mapctl"><label for="trRows">Rows<select id="trRows">'+ROWS.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label for="trMapObj">Decide on<select id="trMapObj"><option value="">As in the plan</option><option value="co2">CO₂e only</option><option value="company">Company cost only</option><option value="social">Total cost with carbon</option></select></label></div>'+
  '<div class="scroll"><table id="trMap" class="v13map" aria-labelledby="trMapH"></table></div><p class="v13legend" id="trLegend"></p><p id="trThresh" class="trthresh"></p>'+
  '<details class="fold"><summary>How the trajectory works</summary>'+
- '<p>Extra fuel is a share of the machine’s normal fuel use (120 kW at 52% load and 208 g/kWh: about 15.5 L/h). After a restoration it stays at the residual the service leaves, then from the onset hour it rises in a straight line to the maximum (thesis law). The extra fuel you enter now sets how far along that line the part is.</p>'+
+ '<p>Values: the thesis workbooks use maximum penalties from severe faults (a disconnected hose, a blocked filter), which make almost any service pay back within a block. The research update uses gradual-wear values from the RE-X research reports, at which money and the residual left by each service decide more. Footprints for new parts come from published LCAs where they exist.</p><p>Extra fuel is a share of the machine’s normal fuel use (120 kW at 52% load and 208 g/kWh: about 15.5 L/h). After a restoration it stays at the residual the service leaves, then from the onset hour it rises in a straight line to the maximum (thesis law). The extra fuel you enter now sets how far along that line the part is.</p>'+
  '<p>The plan is valued in blocks of 250 h. At this check and at every later check the options are keep running, repair, refurbish, remanufacture or replace. Each costs its price, its downtime at your machine-hour value and its service footprint, and leaves its residual. The best plan is found over every later check at once, so a choice now accounts for what it makes possible later. The one-interval rule is the thesis method: at each check, the option with the lowest CO₂e over the next interval only.</p>'+
  '<p>The fixed strategies use one option at every check without the service rules, as in the thesis. CO₂e is well-to-wheel diesel (3.24 kg/L) plus each service footprint. Costs are not discounted, so the cumulative curves add up directly.</p></details></div>';
 
 // ---------- component values
 const VAL=[['pmax','Maximum extra fuel','% of normal fuel',100],['onset','Extra fuel starts rising after','h',1],['full','Maximum reached after','h',1]];
 const OPTS=['repair','refurb','reman','replace'];
-function compOf(p){const base=JSON.parse(JSON.stringify(T.PARTS[p])),o=over[p]||{};
+const preset=()=>{const [wear,footprints]=($('trSet')?.value||'thesis|research').split('|');return{wear,footprints}};
+const okey=p=>p+'|'+$('trSet').value;
+function compOf(p){const base=JSON.parse(JSON.stringify(T.settings(Object.assign({part:p},preset())).c)),o=over[okey(p)]||{};
  for(const k of ['pmax','onset','full'])if(o[k]!=null)base[k]=o[k];
  for(const g of ['co2','cost','down'])for(const a of OPTS)if(o[g+'_'+a]!=null)base[g][a]=o[g+'_'+a];
  for(const a of ['repair','refurb','reman']){for(let i=0;i<3;i++)if(o['r_'+a+i]!=null)base.resid[a][i]=o['r_'+a+i];
   for(const r of ['cap','gap','trigger'])if(o['rule_'+a+'_'+r]!=null)base.rules[a][r]=o['rule_'+a+'_'+r]}
  return base}
 function valsHtml(p){
- const c=compOf(p),n=c.names,LAB={r:'Residual',co2:'Footprint',cost:'Price',down:'Downtime',rule:'Rule'},inp=(k,v,step,lab)=>'<input type="number" step="'+(step||'any')+'" min="0" data-k="'+k+'" value="'+(+v.toPrecision(6))+'" aria-label="'+esc(lab||k)+'">';
- return '<p class="v13src">'+esc(SRC[p])+' Penalties are a share of normal fuel use; the maximum follows the severe-fault cases of Huang et al. 2019 used in the thesis. Prices and downtime are your settings.</p>'+
+ const c=compOf(p),n=c.names,LAB={r:'Residual',co2:'Footprint',cost:'Price',down:'Downtime',rule:'Rule'},inp=(k,v,step,lab)=>'<input type="number" step="'+(step||'any')+'" min="0" data-k="'+k+'" value="'+(+v.toPrecision(3))+'" aria-label="'+esc(lab||k)+'">';
+ const ps=preset(),wearSrc=ps.wear==='research'?'Wear: '+T.WEAR.research[p].src+'.':'Wear: '+SRC[p]+' The maximum follows the severe-fault cases of Huang et al. 2019 used in the thesis.',fpSrc=ps.footprints==='research'?'<ul class="trsrc">'+OPTS.map(a=>'<li><strong>'+esc(n[a])+'</strong>: '+esc(T.FOOTPRINT_SOURCES[p][a])+'</li>').join('')+'</ul>':'<p class="v13src">Footprints: thesis workbooks.</p>';
+ return '<p class="v13src">'+esc(wearSrc)+' Penalties are a share of normal fuel use. Prices and downtime are your settings.</p>'+
   '<div class="grid">'+VAL.map(([k,l,u,f])=>'<label>'+l+'<span class="v13inp">'+inp(k,c[k]*f,null,l)+'<small>'+u+'</small></span></label>').join('')+'</div>'+
   '<div class="scroll"><table class="trvals"><thead><tr><th scope="col">Option</th><th scope="col">Residual: good / typical / poor (% of normal fuel)</th><th scope="col">Footprint (kg CO₂e)</th><th scope="col">Price (€)</th><th scope="col">Downtime (h)</th><th scope="col">Rule: at most / min. hours apart / only above (% of max)</th></tr></thead><tbody>'+
   OPTS.map(a=>{const L=x=>n[a]+': '+x;return '<tr><th scope="row">'+I(a)+' '+esc(n[a])+'</th><td class="trtrip">'+(a==='replace'?'0':[0,1,2].map(i=>inp('r_'+a+i,c.resid[a][i]*100,null,L('residual, '+['good','typical','poor'][i]+' (%)'))).join(''))+'</td><td>'+inp('co2_'+a,c.co2[a],null,L('footprint (kg CO₂e)'))+'</td><td>'+inp('cost_'+a,c.cost[a],null,L('price (€)'))+'</td><td>'+inp('down_'+a,c.down[a],null,L('downtime (h)'))+'</td>'+
    '<td class="trtrip">'+(a==='replace'?'none':inp('rule_'+a+'_cap',Math.min(c.rules[a].cap,99),'1',L('at most this many times'))+inp('rule_'+a+'_gap',c.rules[a].gap,'250',L('minimum hours apart'))+inp('rule_'+a+'_trigger',c.rules[a].trigger*100,null,L('only above this share of the maximum (%)')))+'</td></tr>'}).join('')+
-  '</tbody></table></div>';
+  '</tbody></table></div><h4 class="trsrch">Footprint sources</h4>'+fpSrc;
 }
 function readVal(e){
  const k=e.target.dataset.k;if(!k)return false;const p=part(),v=parseFloat(e.target.value);if(!Number.isFinite(v)||v<0)return true;
- over[p]=over[p]||{};let x=v;if(k==='pmax'||k.startsWith('r_')||k.endsWith('_trigger'))x=v/100;over[p][k]=x;return true;
+ const K=okey(p);over[K]=over[K]||{};let x=v;if(k==='pmax'||k.startsWith('r_')||k.endsWith('_trigger'))x=v/100;over[K][k]=x;return true;
 }
 
 // ---------- inputs
@@ -81,7 +85,7 @@ function opts(){
  const sref=$('trSref').value===''?undefined:num('trSref'),srem=$('trSrem').value===''?undefined:num('trSrem');
  return{part:p,component:{pmax:c.pmax,onset:c.onset,full:c.full,resid:c.resid,co2:c.co2,cost:c.cost,down:c.down,rules:c.rules},
   t0,pNow:Math.max(0,num('trP',0))/100,pAfter:Math.max(0,num('trR',0))/100,horizon:Math.max(t0+250,num('trH',10000)),interval:Math.max(250,num('trI',1500)),
-  objective:$('trObj').value,case:$('trCase').value,rules:$('trRules').checked,allow,fuelPrice:num('trFuel',1.5),carbonPrice:num('trCarbon',122),prodValue:num('trProd',100),
+  objective:$('trObj').value,case:$('trCase').value,...preset(),rules:$('trRules').checked,allow,fuelPrice:num('trFuel',1.5),carbonPrice:num('trCarbon',122),prodValue:num('trProd',100),
   counts:{repair:num('trNrep',0),refurb:num('trNref',0),reman:num('trNrem',0)},sinceRefurb:sref,sinceReman:srem,machine:{co2PerL:parseFloat($('p3')?.value)||3.24}};
 }
 function problems(o,c){
@@ -160,9 +164,10 @@ function drawMap(o){
 // ---------- compute
 function compute(){
  const p=part(),c=compOf(p);
- if(shown!==p){
-  if(shown){held[shown]={};KEEP.forEach(id=>held[shown][id]=$(id).value)}
-  const h=held[p];KEEP.forEach(id=>{if(h)$(id).value=h[id];else if(id==='trP')$(id).value=String(+(c.pmax*50).toFixed(1));else if(id==='trR')$(id).value='0'});
+ if(shown!==p||shownSet!==$('trSet').value){shownSet=$('trSet').value;
+  if(shown!==p){if(shown){held[shown]={};KEEP.forEach(id=>held[shown][id]=$(id).value)}
+  const h=held[p];KEEP.forEach(id=>{if(h)$(id).value=h[id];else if(id==='trP')$(id).value=String(+(c.pmax*50).toFixed(2));else if(id==='trR')$(id).value='0'})}
+  else if(num('trP',0)>c.pmax*100)$('trP').value=String(+(c.pmax*50).toFixed(2));
   shown=p;$('trValsBody').innerHTML=valsHtml(p);$('trHeadT').textContent='Inspection and trajectory · '+T.PARTS[p].name;$('trP').max=String(+(c.pmax*100).toFixed(4));$('trR').max=$('trP').max}
  const o=opts();gauge(o,c);
  const bad=problems(o,c),hard=bad.filter(b=>!/used as the current value/.test(b));
@@ -172,7 +177,7 @@ function compute(){
 function schedule(){clearTimeout(timer);timer=setTimeout(compute,120)}
 root.addEventListener('input',e=>{if(e.target.closest('.v13mapctl')||e.target.id==='trMeasure')return;if(e.target.id==='trFuel'){e.target.dataset.dirty='1';$('trFuel_s').hidden=true}readVal(e);schedule()});
 root.addEventListener('change',e=>{if(e.target.id==='trMeasure'){if(last)chart(last);return}if(e.target.closest('.v13mapctl')){if(last)drawMap(opts());return}schedule()});
-$('trReset').onclick=()=>{delete over[part()];shown='';compute()};
+$('trReset').onclick=()=>{delete over[okey(part())];shown='';compute()};
 function fromSetup(){const n=$('trFuel'),v=parseFloat($('p2')?.value);if(n.dataset.dirty){$('trFuel_s').hidden=true;return}if(Number.isFinite(v)&&v>0){n.value=v;$('trFuel_s').hidden=false}else $('trFuel_s').hidden=true}
 // Follow the selected component while the page is open.
 function watch(){const prev=window.afterDraw;window.afterDraw=(...a)=>{prev?.(...a);if(!root.hidden&&shown&&shown!==part()){compute();window.rex13?.refresh?.()}}}

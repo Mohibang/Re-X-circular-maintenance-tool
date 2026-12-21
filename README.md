@@ -19,6 +19,14 @@ Author: Mohib Abbasi, Project Researcher, LUT University
 
 No build step and no server code. Open `index.html` in a browser, or publish the folder with GitHub Pages (Settings → Pages → deploy from the main branch, root folder).
 
+## What's new in 14.1
+
+- **Researched values on the trajectory page** ("Values" under Plan):
+  - *Thesis workbooks*: exactly the thesis inputs.
+  - *Thesis wear, researched footprints* (default): new-part and service footprints from published LCAs where they exist. New DPF 137 kg (126 kg hardware, Yoshimura et al. 2024, plus half newly mined PGM, ICCT 2021 and IPA LCA-3); new CAC 95 kg (EU use-mix aluminium, European Aluminium 2024); new and remanufactured EGR valve 10.1 / 4.3 kg (BORG/Linköping LCA); new SCR 167 kg (mass-scaled, with the ASC platinum). Each value lists its source and evidence grade on the page.
+  - *Research update: gradual wear and footprints*: maximum penalties for normal wear instead of severe faults (DPF 1.7%, CAC 1.5%, EGR 1%, SCR 0.3% of normal fuel), restoration shares from the research reports, and the researched footprints.
+- With thesis wear, a service pays back within one block whatever the footprints, because the penalties are fault-sized. With gradual wear, CO₂e still favours acting, but on cost a part is often best kept running, with a clean when it nears its limit.
+
 ## What's new in 14.0
 
 - **Inspection and trajectory for every component** (Engineering → Life plan). A part can be checked at any engine hour: at a whole-vehicle service, after an interval, or whenever. Enter the extra fuel it causes now and the page finds the best Re-X option at that check and the best plan over every later check, with:
@@ -184,7 +192,7 @@ Every quantitative input carries an evidence grade, from A (individual measureme
 | `portfolio.js` | Multi-component interactions |
 | `pilot.js` | DPF validation protocol for industrial observations |
 | `cases.js`, `review.js`, `audit.js` | Case history, review tracking and decision report |
-| `tests/` | Regression and feature tests: 56 checks for v12, 78 for the v13 life policy and the 13.2 layout, 46 for the v14 trajectory (`npm install && npm test`) |
+| `tests/` | Regression and feature tests: 56 checks for v12, 78 for the v13 life policy and the 13.2 layout, 53 for the v14 trajectory (`npm install && npm test`) |
 
 ## Status and limits
 

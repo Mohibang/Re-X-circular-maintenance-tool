@@ -61,6 +61,17 @@ check('a heavier new-part footprint moves the choice to circular options',nc.gri
 const th=T.threshold({part:'SCR',t0:3000,horizon:10000,interval:1500});
 check('thresholds found for CO2e and cost',th.co2&&th.company&&th.co2.pNow<=T.PARTS.SCR.pmax);
 
+// 5b. Researched values.
+const fr=T.settings({part:'DPF',footprints:'research'});
+check('researched footprints replace the thesis ones',fr.c.co2.replace===137&&T.settings({part:'DPF'}).c.co2.replace===20);
+const wr=T.settings({part:'CAC',wear:'research'});
+check('gradual-wear values set the maximum and scale the residuals',near(wr.c.pmax,0.015,1e-12)&&near(wr.resid.reman,0.05*0.015,1e-12),wr.c.pmax);
+check('every researched footprint has a source',Object.keys(T.FOOTPRINTS.research).every(k=>T.ACTIONS.slice(1).every(a=>T.FOOTPRINT_SOURCES[k][a])));
+const g=T.run({part:'DPF',t0:3000,pNow:0.0102,horizon:10000,interval:1500,objective:'company',wear:'research',footprints:'research'});
+check('at gradual-wear penalties a costly service is not chosen on cost',g.choice==='continue'||g.choice==='repair',g.choice);
+const gm=T.map({part:'CAC',t0:3000,horizon:10000,interval:1500,objective:'co2',wear:'research',footprints:'research'},'remaining','co2');
+check('map columns follow the researched maximum',near(gm.cols.at(-1),0.015,1e-12));
+
 // 6. The page.
 let jsdom;try{jsdom=require('jsdom')}catch(e){jsdom=require('/tmp/jsdomtest/node_modules/jsdom')}
 const {JSDOM,VirtualConsole,ResourceLoader}=jsdom,dir=path.join(__dirname,'..');
@@ -97,6 +108,11 @@ w.addEventListener('load',()=>setTimeout(async()=>{
  check('DPF shows both the trajectory and the detailed model',!$('trajSection').hidden&&!$('v13Section').hidden);
  const vin=$('trValsBody').querySelector('input[data-k="co2_replace"]');vin.value='500';vin.dispatchEvent(new w.Event('input',{bubbles:true}));await wait(400);
  check('component values feed the model',w.rexTraj.last.S.c.co2.replace===500);
+ const setSel=v=>{const n=$('trSet');n.value=v;n.dispatchEvent(new w.Event('change',{bubbles:true}))};
+ setSel('research|research');await wait(500);
+ check('research preset sets gradual wear',near(w.rexTraj.last.S.c.pmax,0.017,1e-9)&&/Footprint sources/.test($('trValsBody').textContent),w.rexTraj.last&&w.rexTraj.last.S.c.pmax);
+ setSel('thesis|thesis');await wait(500);
+ check('thesis preset restores the workbook values',near(w.rexTraj.last.S.c.pmax,0.30,1e-9)&&w.rexTraj.last.S.c.co2.replace===20);
  check('export carries the trajectory',w.rexTraj.exportPlan().schema==='rex-trajectory-v1');
  check('no script errors',errs.length===0,errs.slice(0,3).join(' | '));
  console.log(fails?fails+' FAILED':'All trajectory tests passed');process.exit(fails?1:0);
