@@ -19,6 +19,26 @@ Author: Mohib Abbasi, Project Researcher, LUT University
 
 No build step and no server code. Open `index.html` in a browser, or publish the folder with GitHub Pages (Settings → Pages → deploy from the main branch, root folder).
 
+## What's new in 14.0
+
+- **Inspection and trajectory for every component** (Engineering → Life plan). A part can be checked at any engine hour: at a whole-vehicle service, after an interval, or whenever. Enter the extra fuel it causes now and the page finds the best Re-X option at that check and the best plan over every later check, with:
+  - the answer: the option now, the plan after it as a row of inspections, and what it saves against keeping the part running and against fitting a new part, in CO₂e, diesel and euros, plus how many hours it takes to pay back its footprint and its cost;
+  - option cards for keep running, repair, refurbish, remanufacture and replace;
+  - the trajectory: cumulative incremental CO₂e (or cost, extra fuel, or extra fuel per block) over engine hours for the best plan, keeping it running, always repair, always refurbish, always remanufacture, always replace and the thesis one-interval rule;
+  - "When does a circular option win?": the best option for each level of extra fuel now against hours left, restoration quality, the new-part footprint or the machine-hour value, and the extra fuel at which acting first beats keeping the part running.
+- `trajmodel.js` reproduces the thesis workbooks exactly (all four `*_CBM_*.xlsx` models: do nothing, always repair/refurbish/remanufacture and the constrained one-interval rule), then extends them: inspections at any hour and partway through degradation, a plan optimised over every later check rather than one interval at a time, replacement as an option, and costs (price, downtime at the machine-hour value, diesel, carbon) next to CO₂e.
+- The detailed DPF ash model (v13) stays below the trajectory for the DPF.
+
+```js
+const T = require('./trajmodel.js');
+const r = T.run({ part: 'CAC', t0: 4500, pNow: 0.25, horizon: 10000, interval: 1500, objective: 'social' });
+r.choice;        // best option at this check
+r.plan;          // option at every later check
+r.savings;       // against keeping it running and against a new part now
+r.strategies;    // cumulative series for each strategy
+T.map({ part: 'CAC', t0: 3000, horizon: 10000 }, 'newCo2');   // where circular options win
+```
+
 ## What's new in 13.2
 
 - **Fewer tabs: 18 became 9.** Operator: Machine & part (setup, inspection, digital twin or passport data), Options (with circularity), Decision. Engineering: Life plan (life policy and the remaining-life plan), Fuel & wear, Cost & risk (payback and uncertainty), Impacts (life cycle and circularity). Research: Validation, Methods.
@@ -30,9 +50,9 @@ No build step and no server code. Open `index.html` in a browser, or publish the
 | Component | Decision now | Plan over its life | Condition input | Learns from inspections |
 |---|---|---|---|---|
 | DPF | Yes | Yes | Typed in | Next |
-| CAC | Yes | Next | Typed in | Next |
-| EGR | Yes | Next | Typed in | Next |
-| SCR | Yes | Next | Typed in | Next |
+| CAC | Yes | Yes (trajectory) | Typed in | Next |
+| EGR | Yes | Yes (trajectory) | Typed in | Next |
+| SCR | Yes | Yes (trajectory) | Typed in | Next |
 
 - **DPF:** ash load is entered by hand. Next: estimate it from backpressure at a reference flow, regeneration frequency, oil use and cleaning weight; update each filter's own ash rate after every inspection; core deposit, exchange stock and lead time; Euro VI truck warning and derate rules (the defaults today describe a 120 kW Stage V off-road machine).
 - **CAC:** most failures are sudden (header cracks, boost leaks) rather than gradual fouling. Next: a life plan with a sudden-failure risk, condition from intake temperature, boost and ambient signals, and washing, flushing, pressure testing, re-coring and replacement as options.
@@ -154,6 +174,7 @@ Every quantitative input carries an evidence grade, from A (individual measureme
 | `v12.js`, `v12.css` | Operator flow, units, explanations, trade-off map, evidence badges, saving, dark theme |
 | `v13model.js` | DPF life-policy model: gamma ash wear, restoration with diminishing repeats, soot faults, derate limits, backward induction, strategies, uncertainty (no page code; also runs in Node) |
 | `v13.js`, `v13.css` | Life policy page |
+| `trajmodel.js`, `traj.js` | Inspection-and-trajectory model (thesis wear law, all four components) and its page |
 | `icons.js` | Line icons for parts and Re-X actions, used by the workspace and the life plan |
 | `analysis.js` | Recovery thresholds, payback and charts |
 | `circular.js` | Circularity and reliability indicators |
@@ -163,7 +184,7 @@ Every quantitative input carries an evidence grade, from A (individual measureme
 | `portfolio.js` | Multi-component interactions |
 | `pilot.js` | DPF validation protocol for industrial observations |
 | `cases.js`, `review.js`, `audit.js` | Case history, review tracking and decision report |
-| `tests/` | Regression and feature tests: 56 checks for v12, 78 for the v13 life policy and the 13.2 layout (`npm install && npm test`) |
+| `tests/` | Regression and feature tests: 56 checks for v12, 78 for the v13 life policy and the 13.2 layout, 46 for the v14 trajectory (`npm install && npm test`) |
 
 ## Status and limits
 

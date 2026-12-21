@@ -20,7 +20,7 @@ const field=k=>{const p=M.INFO[k],id='v13_'+k,[lo,hi]=M.LIMITS[k]||[0,''],g=p.gr
  return'<label for="'+id+'">'+esc(p.label)+' <span class="grade g'+g+'" aria-hidden="true" title="Evidence: '+esc(GRADE[p.grade])+'">'+(p.grade==='U'?'you':p.grade)+'</span>'+sync+'</label>'+
   '<span class="v13inp"><input type="number" step="any" min="'+lo+'" max="'+hi+'" id="'+id+'" value="'+p.value+'" aria-describedby="'+id+'_u '+id+'_g"><small id="'+id+'_u">'+esc(p.unit)+'</small><span class="v13sr" id="'+id+'_g">Evidence grade '+(p.grade==='U'?'your setting':p.grade+': '+esc(GRADE[p.grade]))+'</span></span>'};
 
-root.innerHTML='<h2>Life policy · Diesel particulate filter</h2>'+
+root.innerHTML='<h2>Detailed DPF life policy · ash model</h2>'+
  '<p class="sub">What to do at each inspection over the hours you plan, given ash load, cleanings so far, prices and engine limits. Keeping running follows the same ash build-up as every other choice, so savings are measured against a filter that keeps loading.</p>'+
  '<p id="v13Other" class="notice" hidden>Life policy covers the diesel particulate filter in this version. Charge air cooler, EGR and SCR follow. Choose DPF to plan a filter.</p>'+
  '<div id="v13Body"><section class="v13answer" id="v13Answer" aria-labelledby="v13AnsHead"></section><p class="v13sr" role="status" id="v13Status"></p><div class="v13in">'+
@@ -102,7 +102,7 @@ function part(){const c=$('component');return c&&c.value?c.value:(typeof active!
 function compute(){
  ready=true;runId++;
  const isDpf=part()==='DPF';
- $('v13Other').hidden=isDpf;$('v13Body').hidden=!isDpf;if(!isDpf)return;
+ $('v13Other').hidden=isDpf;$('v13Body').hidden=!isDpf;root.hidden=!isDpf;if(!isDpf)return; // other parts: the trajectory page above covers them
  const P=read(),bad=M.problems(P);showErrors(bad);gauge(P);
  $('v13Unc').innerHTML='';$('v13UncNote').textContent='';$('v13UncStatus').textContent='';$('v13UncBtn').disabled=!!bad.length;
  if(bad.length){$('v13Answer').innerHTML='<p class="v13kicker">Plan on hold</p><strong id="v13AnsHead">Check '+(bad.length===1?'one value':bad.length+' values')+'</strong><p>The list under the inputs links to each one.</p>';$('v13Status').textContent='Plan on hold: '+bad.length+' value'+(bad.length===1?'':'s')+' to fix.';last=null;return}

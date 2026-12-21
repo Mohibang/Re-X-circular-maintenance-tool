@@ -93,7 +93,7 @@ const dom=new JSDOM(fs.readFileSync(path.join(dir,'index.html'),'utf8'),{runScri
 const w=dom.window,d=w.document,$=id=>d.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const click=t=>[...d.querySelectorAll('button')].find(b=>b.textContent.trim()===t)?.click();
 w.addEventListener('load',()=>setTimeout(async()=>{
- check('brand says RE-X · 13',/RE-X · 13\.2/.test(d.querySelector('.brand').textContent));
+ check('brand says RE-X · 14',/RE-X · 14/.test(d.querySelector('.brand').textContent));
  click('Engineering');await wait(50);click('Life plan');await wait(400);
  check('life policy page shown',!$('v13Section').hidden);
  check('answer names an action now',/^NowKeep running|^Now(Air-pulse clean|Thermal clean|Remanufactured unit|New filter)/.test($('v13Answer').textContent),$('v13Answer').textContent.slice(0,40));

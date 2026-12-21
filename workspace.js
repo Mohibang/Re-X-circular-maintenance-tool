@@ -13,7 +13,7 @@ const RESEARCH_GROUPS=[[0,1],[2,3]]
 function make(tag,cls='',str=''){const n=document.createElement(tag);n.className=cls;n.innerHTML=str;return n}
 const ico=(n,c)=>window.rexIcons?window.rexIcons.icon(n,c):''
 function button(label,fn){const b=make('button');b.textContent=label;b.onclick=fn;return b}
-const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X · 13.2</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
+const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X · 14</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
 main.before(header);header.querySelector('#tools').append(reset);reset.textContent='Reset component'
 const heading=make('div','heading','<h1></h1><div id="context"></div>'),steps=make('nav','steps'),layout=make('div','layout'),stage=make('div','stage'),aside=make('aside'),footer=make('div','footer')
 steps.setAttribute('aria-label','Workspace sections')
@@ -90,13 +90,13 @@ const twinFold=make('details','box twinfold','<summary>Digital twin or passport 
 // 13.2 · what each component covers today and what comes next
 const roadmap=make('section','box roadmap','<h2>Scope and roadmap</h2>'+
  '<div class="scroll"><table class="cover"><thead><tr><th scope="col">Component</th><th scope="col">Decision now</th><th scope="col">Plan over its life</th><th scope="col">Condition input</th><th scope="col">Learns from inspections</th></tr></thead><tbody>'+
- [['DPF','yes','yes','manual'],['CAC','yes','next','manual'],['EGR','yes','next','manual'],['SCR','yes','next','manual']].map(([c,a,b,d])=>'<tr><th scope="row">'+ico(c,'part')+' '+c+'</th>'+[a,b,d,'next'].map(v=>'<td><span class="cv cv-'+v+'">'+({yes:'Yes',next:'Next',manual:'Typed in'}[v])+'</span></td>').join('')+'</tr>').join('')+
+ [['DPF','yes','yes','manual'],['CAC','yes','yes','manual'],['EGR','yes','yes','manual'],['SCR','yes','yes','manual']].map(([c,a,b,d])=>'<tr><th scope="row">'+ico(c,'part')+' '+c+'</th>'+[a,b,d,'next'].map(v=>'<td><span class="cv cv-'+v+'">'+({yes:'Yes',next:'Next',manual:'Typed in'}[v])+'</span></td>').join('')+'</tr>').join('')+
  '</tbody></table></div>'+
  '<div class="roadgrid">'+[
   ['DPF','Ash is entered by hand. Next: read it from backpressure at a reference flow, regeneration frequency, oil use and cleaning weight; update each filter\'s own ash rate after every inspection; add core deposit, exchange stock and lead time; truck (Euro VI) warning and derate rules.'],
-  ['CAC','Fouling is gradual but most failures are sudden (header cracks, boost leaks). Next: a life plan with a sudden-failure risk next to fouling; condition from intake temperature, boost and ambient signals; washing, flushing, pressure test, re-core and replacement as options.'],
-  ['EGR','Cooler fouling rises fast then levels off; a valve can stick; a coolant leak is a safety risk. Next: a levelling-off wear model, the leak as a high-consequence risk, an engine-without-EGR switch, and its effect on DPF soot and SCR NOx.'],
-  ['SCR','Driven by NOx compliance and inducement more than diesel. Next: conversion efficiency from the NOx sensors, permanent ageing and poisoning kept apart from reversible sulphur and urea deposits, DEF cost, and the DOC–DPF–SCR unit as one exchange.']
+  ['CAC','Fouling is gradual but most failures are sudden (header cracks, boost leaks). Has an inspection-and-trajectory plan on the thesis wear law. Next: a sudden-failure risk next to fouling; condition from intake temperature, boost and ambient signals; washing, flushing, pressure test, re-core and replacement as options.'],
+  ['EGR','Cooler fouling rises fast then levels off; a valve can stick; a coolant leak is a safety risk. Has an inspection-and-trajectory plan on the thesis wear law. Next: a levelling-off wear model, the leak as a high-consequence risk, an engine-without-EGR switch, and its effect on DPF soot and SCR NOx.'],
+  ['SCR','Driven by NOx compliance and inducement more than diesel. Has an inspection-and-trajectory plan on the thesis wear law. Next: conversion efficiency from the NOx sensors, permanent ageing and poisoning kept apart from reversible sulphur and urea deposits, DEF cost, and the DOC–DPF–SCR unit as one exchange.']
  ].map(([c,t])=>'<div class="roadcard"><h3>'+ico(c,'part')+' '+c+'</h3><p>'+t+'</p></div>').join('')+'</div>'+
  '<h3>For every component</h3><ul class="roadlist">'+[
   ['Data link','Read condition from telematics (rFMS for trucks, ISO 15143-3 for off-road machines) and from a digital product passport or twin, with one data format per component.'],
@@ -105,7 +105,7 @@ const roadmap=make('section','box roadmap','<h2>Scope and roadmap</h2>'+
   ['One score','Bring the wider LCA impacts and circularity indicators into the life plan alongside cost, CO₂e and NOx.'],
   ['Daily use','Work orders and exports for maintenance systems, user accounts and shared fleet settings; today a case lives in one browser.']
  ].map(([h,t])=>'<li><strong>'+h+'</strong> '+t+'</li>').join('')+'</ul>')
-const views=[[[component,conditions,evidence,twinFold],[choice,editor,el('quickCirc')],[results],[history]],[[el('v13Section'),el('planSection')],[fuel,advanced],[analysis,el('uncSection')],[el('life10'),el('circular9')]],[[pilot],[pilot,roadmap,scope]]]
+const views=[[[component,conditions,evidence,twinFold],[choice,editor,el('quickCirc')],[results],[history]],[[el('trajSection'),el('v13Section'),el('planSection')],[fuel,advanced],[analysis,el('uncSection')],[el('life10'),el('circular9')]],[[pilot],[pilot,roadmap,scope]]]
 const all=[...new Set(views.flat(2))]
 const sensitivity=make('details','sensitivity','<summary>GHG sensitivity</summary>');sensitivity.append(el('robust'));hero.append(sensitivity)
 const to=(k,id)=>()=>{go(1,k);if(id)el(id)?.scrollIntoView({block:'start'})}
@@ -144,10 +144,11 @@ function go(work,step){
  steps.replaceChildren(...pages[w][1].map((name,i)=>{const b=button(name,()=>go(w,i));if(!w)b.prepend(make('b','',String(i+1)));if(i===k)b.setAttribute('aria-current','step');return b}))
  all.forEach(n=>n.hidden=!views[w][k].includes(n))
  research.forEach((n,i)=>{const g=w===2?RESEARCH_GROUPS[k]:[];n.hidden=!g.includes(i);n.open=g[0]===i})
- if(w===1&&k===LIFE&&window.rex13?.refresh)window.rex13.refresh()
  if(w===2&&k===1)scope.open=true
  layout.classList.toggle('wide',w===2||!w&&k===HISTORY||w===1&&[LIFE,COST].includes(k))
  aside.hidden=layout.classList.contains('wide')
+ // draw charts once the layout has its final width
+ if(w===1&&k===LIFE){window.rexTraj?.refresh?.();window.rex13?.refresh?.()}
  if(!w&&k===DECISION){stage.prepend(hero);layout.classList.add('wide');aside.hidden=true;hero.after(live)}else aside.append(hero,live)
  footer.replaceChildren()
  if(k>0)footer.append(button(!w&&k===HISTORY?'Return to assessment':'Back',()=>go(w,!w&&k===HISTORY?0:k-1)))
