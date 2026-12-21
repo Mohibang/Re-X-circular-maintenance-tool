@@ -4,7 +4,7 @@
   "description": "Decision tool for choosing Re-X interventions (cleaning, repair, refurbishment, remanufacturing, replacement) for degraded diesel engine components on economic and environmental grounds.",
   "private": true,
   "scripts": {
-    "test": "node tests/condition.test.js && node tests/v13.test.js && node tests/traj.test.js"
+    "test": "node tests/workspace.test.js && node tests/dpf.test.js && node tests/trajectory.test.js"
   },
   "author": "Mohib Abbasi",
   "devDependencies": {

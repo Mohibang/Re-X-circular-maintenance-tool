@@ -1,9 +1,9 @@
-// RE-X 14: inspection-and-trajectory model for every component (DPF, CAC, EGR, SCR).
-// Extends the thesis method (Abbasi 2026): extra fuel grows with hours since the last
-// restoration, each Re-X option leaves a residual penalty, and every option carries a
-// service footprint. Here an inspection can happen at any engine hour, the plan after it
-// is optimised over every later check (not one interval at a time), costs sit next to
-// CO2e, and replacement is one of the options.
+// Inspection-and-trajectory model for every component (DPF, CAC, EGR, SCR).
+// Extra fuel grows with hours since the last restoration, each Re-X option leaves a residual
+// penalty and carries a service footprint, a price and downtime. An inspection can happen at
+// any engine hour; the plan after it is optimised over every later check, and replacement is
+// one of the options. Defaults are gradual-wear values and researched footprints; the
+// severe-fault reference set is kept for stress tests (wear:'fault', footprints:'reference').
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.rexTraj=api})(typeof self!=='undefined'?self:this,function(){
 'use strict';
 const VERSION='14.1.0';
@@ -11,11 +11,11 @@ const ACTIONS=['continue','repair','refurb','reman','replace'];
 const LABEL={continue:'Keep running',repair:'Repair',refurb:'Refurbish',reman:'Remanufacture',replace:'Replace with new'};
 const SHORT={continue:'Keep',repair:'Repair',refurb:'Refurb',reman:'Reman',replace:'New'};
 
-// Machine and fuel: thesis case, 120 kW Stage V forestry machine (PATU 655 crane study).
+// Machine and fuel: 120 kW Stage V forestry machine at 52% load (about 15.5 L/h).
 const MACHINE={kW:120,load:0.52,bsfc:208,density:0.84,co2PerL:3.24,block:250};
 
-// Per component. Penalty = share of the healthy fuel use. Values from the thesis models
-// (CAC/EGR/SCR/DPF _CBM workbooks, INPUTS sheets); costs and downtime are editable assumptions.
+// Per component, severe-fault reference set. Penalty = share of the healthy fuel use; maxima follow
+// the fault cases of Huang et al. 2019. Costs and downtime are editable settings.
 const PARTS={
  DPF:{name:'Diesel particulate filter',pmax:0.30,onset:500,full:2500,
   resid:{repair:[0.0375,0.075,0.1125],refurb:[0.0225,0.045,0.0675],reman:[0.0075,0.015,0.0225]},
@@ -39,18 +39,18 @@ const PARTS={
   names:{repair:'Clean deposits, desulfate',refurb:'Refurbish catalyst',reman:'Remanufactured catalyst',replace:'New catalyst'}}
 };
 const CASES=['low','central','high'];
-// Service and part footprints, kg CO2e per event. 'thesis' = the workbooks above; 'research' = the
-// literature values from the RE-X research reports (grades: B reviewed LCA, C modelled or vendor, D assumption).
+// Service and part footprints, kg CO2e per event. 'research' (default) = literature values
+// (grades: B reviewed LCA, C modelled or vendor, D assumption); 'reference' = the set in PARTS.
 const FOOTPRINTS={
- thesis:Object.fromEntries(Object.entries(PARTS).map(([k,p])=>[k,Object.assign({},p.co2)])),
+ reference:Object.fromEntries(Object.entries(PARTS).map(([k,p])=>[k,Object.assign({},p.co2)])),
  research:{
   DPF:{repair:3,refurb:8.3,reman:10.1,replace:137},
   CAC:{repair:9.5,refurb:19,reman:28.5,replace:95},
   EGR:{repair:1.24,refurb:2.48,reman:4.3,replace:10.1},
   SCR:{repair:3,refurb:17,reman:33,replace:167}}
 };
-// Wear: 'thesis' = the workbooks (maximum penalties from Huang et al. 2019 fault cases);
-// 'research' = gradual-wear values from the RE-X research reports. Residuals are shares of the maximum
+// Wear: 'research' (default) = gradual-wear values from the RE-X research reports;
+// 'fault' = the severe-fault set in PARTS. Residuals are shares of the maximum
 // left after each service [good, typical, poor].
 const WEAR={
  research:{
@@ -65,12 +65,12 @@ const WEAR={
 };
 const FOOTPRINT_SOURCES={
  DPF:{repair:'C · lower end of the cleaning-service range (DPF life policy page)',refurb:'B · cleaned DPF incl. wash, dry, test and transport (Yoshimura et al. 2024)',reman:'C · 8.3 kg × 1.22 cores per good unit (Yoshimura 2024; Chalmers/Volvo 2026)',replace:'B/C · 126 kg hardware (Yoshimura 2024) + 0.63 g PGM, half newly mined (ICCT 2021; IPA LCA-3)'},
- CAC:{repair:'D · thesis ratio to new (10%)',refurb:'D · thesis ratio to new (20%)',reman:'D · thesis ratio to new (30%)',replace:'C · 9.0 kg aluminium at the EU use mix (10.1 kg CO₂e/kg) + 0.5 kg steel, rolling included (European Aluminium EPR 2024; thesis masses)'},
- EGR:{repair:'D · thesis value',refurb:'D · thesis value',reman:'B · remanufactured EGR valve, reviewed LCA (BORG Automotive / Linköping, α 0.43)',replace:'B · new EGR valve, same study (ecoinvent 3.8)'},
+ CAC:{repair:'D · 10% of new (cleaning and pressure test)',refurb:'D · 20% of new (core and tank repair)',reman:'D · 30% of new (remanufactured exchange)',replace:'C · 9.0 kg aluminium at the EU use mix (10.1 kg CO₂e/kg) + 0.5 kg steel, rolling included (European Aluminium EPR 2024)'},
+ EGR:{repair:'D · about 12% of a new valve (cleaning)',refurb:'D · about 25% of a new valve (cooler refurbishment)',reman:'B · remanufactured EGR valve, reviewed LCA (BORG Automotive / Linköping, α 0.43)',replace:'B · new EGR valve, same study (ecoinvent 3.8)'},
  SCR:{repair:'D · cleaning, as for a DPF clean',refurb:'D · about 10% of new',reman:'C · about 20% of new (Cat Reman: 65–87% lower GHG)',replace:'D · ~12.6 kg CO₂e/kg (Yoshimura 2024) × 12.5 kg catalyst + 0.25 g ASC platinum, newly mined (ICCT 2021; IPA LCA-3)'}
 };
 
-// Penalty at hours `age` since the last restoration that left `R` (thesis law: flat to the onset,
+// Penalty at hours `age` since the last restoration that left `R` (flat to the onset,
 // then a straight rise to the maximum at `full` hours).
 function penalty(age,R,c){
  if(c.full-c.onset<=0)return c.pmax;
@@ -86,8 +86,8 @@ function ageFor(p,R,c){
 
 function settings(o){
  const part=PARTS[o.part]?o.part:'DPF',base=JSON.parse(JSON.stringify(PARTS[part]));
- if(o.footprints&&FOOTPRINTS[o.footprints])base.co2=Object.assign({},FOOTPRINTS[o.footprints][part]);
- if(o.wear==='research'){const wv=WEAR.research[part];base.pmax=wv.pmax;base.onset=wv.onset;base.full=wv.full;for(const a in wv.res)base.resid[a]=wv.res[a].map(f=>f*wv.pmax)}
+ const fp=o.footprints||'research';if(FOOTPRINTS[fp])base.co2=Object.assign({},FOOTPRINTS[fp][part]);
+ if((o.wear||'research')==='research'){const wv=WEAR.research[part];base.pmax=wv.pmax;base.onset=wv.onset;base.full=wv.full;for(const a in wv.res)base.resid[a]=wv.res[a].map(f=>f*wv.pmax)}
  const c=Object.assign(base,o.component||{});
  const m=Object.assign({},MACHINE,o.machine||{});
  const caseIx=Math.max(0,CASES.indexOf(o.case||'central'));
@@ -123,7 +123,7 @@ function apply(a,st,t,S){
  const eur=S.c.cost[a]+S.c.down[a]*S.P.prodValue;
  return{st:{R:S.resid[a],last:t,n,at},imp:{co2:S.c.co2[a],co2Fuel:0,co2Svc:S.c.co2[a],eur,fuelEur:0,svcEur:S.c.cost[a],downEur:S.c.down[a]*S.P.prodValue,litres:0}};
 }
-// One block of running: extra fuel at the penalty in the middle of the block (thesis convention).
+// One block of running: extra fuel at the penalty in the middle of the block (midpoint convention).
 function runBlock(st,b,S){
  const pen=penalty(b.t+b.L/2-st.last,st.R,S.c),litres=S.fuelPerH*b.L*pen,co2=litres*S.m.co2PerL,fuelEur=litres*S.P.fuelPrice;
  return{pen,v:{co2,co2Fuel:co2,co2Svc:0,eur:fuelEur,fuelEur,svcEur:0,downEur:0,litres}};
@@ -167,8 +167,8 @@ function play(S,policy){
  tot.social=tot.eur+tot.co2*S.P.carbonPrice/1000;tot.objective=scalar(tot,S);
  return{tot,series,acts,counts};
 }
-// The thesis rule: at each check, the feasible option with the lowest CO2e over the next interval only
-// (replacement was not an option in the thesis).
+// The one-interval rule: at each check, the feasible circular option with the lowest CO2e over the
+// next interval only. A benchmark for what planning over every later check adds.
 function myopic(S){
  return (st,k)=>{let best=null;for(const a of ['continue','repair','refurb','reman']){if(!feasible(a,st,S.checks[k],S))continue;const r=apply(a,st,S.checks[k],S),v=r.imp.co2+segment(r.st,k,S).co2;if(!best||v<best.v-1e-9)best={a,v}}return best.a};
 }
@@ -182,7 +182,7 @@ function run(o){
   ['refurb','Always refurbish',always('refurb')],
   ['reman','Always remanufacture',always('reman')],
   ['replace','Always replace',always('replace')],
-  ['thesis','One-interval CO₂e rule (thesis)',myopic(S)]];
+  ['myopic','One-interval CO₂e rule',myopic(S)]];
  const strategies=list.map(([key,label,p])=>Object.assign({key,label},play(S,p)));
  const replaceNow=play(S,sol.now.find(n=>n.action==='replace').acts);
  const best=strategies[0],cont=strategies[1],first=sol.best.acts[0];
@@ -213,7 +213,7 @@ function map(o,rowsKind,objective){
   if(rowsKind==='remaining'){q.horizon=(+o.t0||0)+r}
   if(rowsKind==='prodValue')q.prodValue=r;
   if(rowsKind==='restoration'){const base=JSON.parse(JSON.stringify((o.component&&o.component.resid)||c.resid));for(const a in base)base[a]=base[a].map(v=>Math.min(pmax,v*r));q.component=Object.assign({},o.component||{},{resid:base})}
-  if(rowsKind==='newCo2'){const co2=Object.assign({},(o.footprints&&FOOTPRINTS[o.footprints]?FOOTPRINTS[o.footprints][o.part]:null)||c.co2,(o.component&&o.component.co2)||{});co2.replace*=r;q.component=Object.assign({},o.component||{},{co2})}
+  if(rowsKind==='newCo2'){const co2=Object.assign({},(FOOTPRINTS[o.footprints||'research']||{})[o.part]||c.co2,(o.component&&o.component.co2)||{});co2.replace*=r;q.component=Object.assign({},o.component||{},{co2})}
   const S=settings(q);return solve(S).best.acts[0];
  }));
  return{cols,rows:rowDefs,grid,rowsKind};

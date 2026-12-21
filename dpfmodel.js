@@ -37,17 +37,17 @@ function normal(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2
 // C modelled/analogue/OEM claim, D assumption, U your decision setting (not sampled).
 const PARAMS=[
  // context
- ['context','fuelRate','Engine fuel use, healthy',15.45,'L/h','A',[12.9,16.5],'Thesis basis: 120 kW × 0.52 load × 208 g/kWh. Finnish harvester and forwarder fleets 12.9–16.5 L/h (Pesonen et al. 2026).'],
+ ['context','fuelRate','Engine fuel use, healthy',15.45,'L/h','A',[12.9,16.5],'Reference machine: 120 kW × 0.52 load × 208 g/kWh. Finnish harvester and forwarder fleets 12.9–16.5 L/h (Pesonen et al. 2026).'],
  ['context','fuelPrice','Diesel price',1.20,'€/L','U',null,'Your price.'],
- ['context','co2PerL','Diesel CO₂e factor',3.24,'kg CO₂e/L','U',null,'Well-to-wheel, thesis basis. Enter 2.68 for tailpipe only. A scope choice, so it is not varied in the uncertainty test.'],
+ ['context','co2PerL','Diesel CO₂e factor',3.24,'kg CO₂e/L','U',null,'Well-to-wheel. Enter 2.68 for tailpipe only. A scope choice, so it is not varied in the uncertainty test.'],
  ['context','carbonPrice','Carbon value',122,'€/t CO₂e','U',[73,230],'EU Handbook on External Costs of Transport 2019 central €100/t (€2016) × Finnish HICP 1.215 to €2025. Range 73–230.'],
  ['context','noxPrice','NOx damage cost',4.25,'€/kg','U',[4.25,21.5],'Handbook 2019, Finland outside cities, €2025. EU27 central 21.5 (Environmental Prices Handbook 2024).'],
  ['context','noxGph','Engine NOx, healthy',25,'g/h','A',[20,30],'Stage V limit 0.4 g/kWh at 62.4 kW average load.'],
  ['context','prodValue','Value of one machine hour',100,'€/h','U',[50,150],'What one hour of lost output costs you. Used for downtime and power derates.'],
  ['context','annualHours','Engine hours per year',1900,'h/yr','B',[1500,2000],'Finnish harvesters and forwarders about 1,800–2,000 h/yr (Pesonen et al. 2026).'],
  ['context','discount','Discount rate, real',3,'%/yr','U',[2,4],'EU Better Regulation Toolbox 2025, Tool #64.'],
- ['context','epochH','Inspection interval',1500,'h','U',null,'Thesis interval.'],
- ['context','horizonH','Hours to plan',10000,'h','U',null,'Thesis horizon.'],
+ ['context','epochH','Inspection interval',1500,'h','U',null,'Typical service interval.'],
+ ['context','horizonH','Hours to plan',10000,'h','U',null,'Planning horizon.'],
  ['context','terminalWeight','Weight on condition at the end',0.5,'×','D',[0,1],'Share of the cost to restore the filter at the end of the plan that is counted. 0 ignores it; 1 counts it fully.'],
  // wear
  ['wear','serviceLimitH','Ash service interval',4500,'h','A',[3000,8000],'Deere 3,000–8,000 h below 130 kW, Kubota 3,000 h, Cummins 5,000 h, EPA minimum 3,000/4,500 h.'],
@@ -292,7 +292,7 @@ function rulePolicy(name,model,mode,flags={}){
   if(name==='runToLimit')return ok('continue')?'continue':restore();
   if(name==='oem'){const ahead=st.x+ks[n].mu;return ahead>=P.level1/100&&n<ks.length?restore():ok('continue')?'continue':restore()}
   if(name==='alwaysReman')return ok('reman')?'reman':'replace';
-  if(name==='myopic'){ // thesis rule: event CO2e + next-interval extra CO2e, no replacement, no economics
+  if(name==='myopic'){ // one-interval rule: event CO2e + next-interval extra CO2e, no replacement, no economics
    let best=Infinity,ba='continue';
    for(const a of ['continue','repair','refurb','reman']){if(!ok(a))continue;let q=actionImpact(a,P).co2;for(const [t,w] of post(a,st,P))q+=w*ks[n].wear[decode(t).i].co2;if(q<best-1e-9){best=q;ba=a}}
    return ok(ba)?ba:'replace';
@@ -339,7 +339,7 @@ const STRATEGIES=[
  ['optimal','Best plan'],
  ['oem','Clean before the ash limit'],
  ['runToLimit','Run to the derate limit'],
- ['myopic','One-interval CO₂e rule (thesis-style)'],
+ ['myopic','One-interval CO₂e rule'],
  ['alwaysReman','Remanufacture at every inspection']
 ];
 /**

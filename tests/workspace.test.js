@@ -112,7 +112,7 @@ w.addEventListener('load',()=>setTimeout(async()=>{
  check('Unknown mode flag on the page',d.documentElement.classList.contains('unknownMode'));
  check('results section marked as zero-fuel',!!$('results').closest('section.box.zeroFuel'));
  check('uncertainty section marked as zero-fuel',!!$('uncertaintyResult').closest('section.box.zeroFuel'));
- const css=fs.readFileSync(path.join(dir,'v12.css'),'utf8');
+ const css=fs.readFileSync(path.join(dir,'operator.css'),'utf8');
  check('zero-fuel note text defined',/unknownMode section\.box\.zeroFuel::before\{content:"Extra fuel unknown: this section assumes zero extra fuel/.test(css));
  seg('modeSeg','measured');await wait(300);
  check('flag removed outside Unknown mode',!d.documentElement.classList.contains('unknownMode'));

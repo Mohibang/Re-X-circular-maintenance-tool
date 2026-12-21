@@ -1,4 +1,4 @@
-// RE-X 14: "Inspection and trajectory" page for every component, on trajmodel.js.
+// "Inspection and trajectory" page for every component, on trajmodel.js.
 // An inspection can happen at any engine hour; the page shows the best Re-X option now,
 // the plan after it, and how cumulative CO2e, cost and extra fuel run for each strategy.
 (()=>{
@@ -10,14 +10,13 @@ const kg=n=>Math.abs(n)>=10000?nf(n/1000,1)+' t':nf(n)+' kg';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const I=a=>window.rexIcons?window.rexIcons.icon(a):'';
 const SHORT=T.SHORT,FROM_SETUP={fuelPrice:'p2',co2PerL:'p3'};
-const SERIES=[['best','tr-best'],['continue','tr-cont'],['repair','tr-rep'],['refurb','tr-ref'],['reman','tr-rem'],['replace','tr-new'],['thesis','tr-th']];
+const SERIES=[['best','tr-best'],['continue','tr-cont'],['repair','tr-rep'],['refurb','tr-ref'],['reman','tr-rem'],['replace','tr-new'],['myopic','tr-th']];
 const MEASURES=[['co2','Cumulative incremental CO₂e','kg CO₂e'],['eur','Cumulative cost','€'],['litres','Cumulative extra fuel','L'],['pen','Extra fuel in each block','% of normal fuel']];
 const ROWS=[['remaining','Hours left in the plan'],['restoration','Residual after a service (× the value set)'],['newCo2','Footprint of a new part (× the value set)'],['prodValue','Value of one machine hour (€)']];
-const SRC={DPF:'Thesis model, DPF_CBM workbook (DPF_INPUTS). Prices from the DPF life policy page.',CAC:'Thesis model, CAC_CBM workbook (CAC_INPUTS).',EGR:'Thesis model, EGR_CBM workbook (EGR_INPUTS).',SCR:'Thesis model, SCR_CBM workbook (SCR_INPUTS).'};
 const part=()=>{const c=$('component');return c&&T.PARTS[c.value]?c.value:'DPF'};
 const over={};            // your changes to component values, per component
 const KEEP=['trT0','trP','trR','trNrep','trNref','trNrem','trSref','trSrem'],held={};   // inputs at the check, per component
-let last=null,timer=0,shown='',shownSet='';
+let last=null,timer=0,shown='';
 
 const fld=(id,label,unit,val,extra='')=>'<label for="'+id+'">'+label+'<span class="v13inp"><input type="number" step="any" id="'+id+'" value="'+val+'"'+extra+'>'+(unit?'<small>'+unit+'</small>':'')+'</span></label>';
 root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</span></h2>'+
@@ -34,13 +33,12 @@ root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</sp
  '<fieldset><legend>Plan</legend><div class="grid">'+
   fld('trH','Plan to engine hour','h',10000,' min="0"')+fld('trI','Next checks every','h',1500,' min="250" step="250"')+
   '<label for="trObj">Decide on<select id="trObj"><option value="social">Total cost, including carbon (€)</option><option value="company">Company cost only (€)</option><option value="co2">CO₂e only (kg)</option></select></label>'+
-  '<label for="trSet">Values<select id="trSet"><option value="thesis|thesis">Thesis workbooks</option><option value="thesis|research" selected>Thesis wear, researched footprints</option><option value="research|research">Research update: gradual wear and footprints</option></select></label>'+
   '<label for="trCase">Restoration quality<select id="trCase"><option value="low">Good (low residual)</option><option value="central" selected>Typical</option><option value="high">Poor (high residual)</option></select></label>'+
   fld('trFuel','Diesel price','€/L',1.5,' min="0"').replace('</label>',' <small class="v13sync" id="trFuel_s">From Setup</small></label>')+
   fld('trCarbon','Carbon value','€/t CO₂e',122,' min="0"')+fld('trProd','Value of one machine hour','€/h',100,' min="0"')+
  '</div><label class="v13check"><input type="checkbox" id="trAllowNew" checked> Replacement with a new part can be part of the plan</label>'+
  '<label class="v13check"><input type="checkbox" id="trRules" checked> Apply the service rules (limits on how often each option can be used)</label></fieldset>'+
- '<details class="fold" id="trVals"><summary>Component values and sources</summary><div id="trValsBody"></div><div class="actions"><button type="button" id="trReset">Restore thesis values</button></div></details></div>'+
+ '<details class="fold" id="trVals"><summary>Component values and sources</summary><div id="trValsBody"></div><div class="actions"><button type="button" id="trReset">Restore default values</button></div></details></div>'+
  '<div class="trout"><h3 id="trNowH">Choice now</h3><div id="trNow" class="v13cards" role="list" aria-labelledby="trNowH"></div>'+
  '<figure class="v13fig"><figcaption><span id="trChartH">Trajectory</span><select id="trMeasure" aria-label="Chart measure">'+MEASURES.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></figcaption><div id="trChart"></div><p class="chartdesc v13sr" id="trChartDesc"></p></figure>'+
  '<h3 id="trStratH">Strategies over the plan</h3><div class="scroll"><table id="trStrat" aria-labelledby="trStratH"></table></div>'+
@@ -48,15 +46,15 @@ root.innerHTML='<h2 id="trHead"><span id="trHeadT">Inspection and trajectory</sp
  '<div class="grid v13mapctl"><label for="trRows">Rows<select id="trRows">'+ROWS.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label><label for="trMapObj">Decide on<select id="trMapObj"><option value="">As in the plan</option><option value="co2">CO₂e only</option><option value="company">Company cost only</option><option value="social">Total cost with carbon</option></select></label></div>'+
  '<div class="scroll"><table id="trMap" class="v13map" aria-labelledby="trMapH"></table></div><p class="v13legend" id="trLegend"></p><p id="trThresh" class="trthresh"></p>'+
  '<details class="fold"><summary>How the trajectory works</summary>'+
- '<p>Values: the thesis workbooks use maximum penalties from severe faults (a disconnected hose, a blocked filter), which make almost any service pay back within a block. The research update uses gradual-wear values from the RE-X research reports, at which money and the residual left by each service decide more. Footprints for new parts come from published LCAs where they exist.</p><p>Extra fuel is a share of the machine’s normal fuel use (120 kW at 52% load and 208 g/kWh: about 15.5 L/h). After a restoration it stays at the residual the service leaves, then from the onset hour it rises in a straight line to the maximum (thesis law). The extra fuel you enter now sets how far along that line the part is.</p>'+
- '<p>The plan is valued in blocks of 250 h. At this check and at every later check the options are keep running, repair, refurbish, remanufacture or replace. Each costs its price, its downtime at your machine-hour value and its service footprint, and leaves its residual. The best plan is found over every later check at once, so a choice now accounts for what it makes possible later. The one-interval rule is the thesis method: at each check, the option with the lowest CO₂e over the next interval only.</p>'+
- '<p>The fixed strategies use one option at every check without the service rules, as in the thesis. CO₂e is well-to-wheel diesel (3.24 kg/L) plus each service footprint. Costs are not discounted, so the cumulative curves add up directly.</p></details></div>';
+ '<p>Extra fuel is a share of the machine’s normal fuel use (120 kW at 52% load and 208 g/kWh: about 15.5 L/h). After a restoration it stays at the residual the service leaves, then from the onset hour it rises in a straight line to the maximum. The maxima are for gradual wear (DPF 1.7%, CAC 1.5%, EGR 1%, SCR 0.3% of normal fuel); faults such as a cracked filter or a leaking hose are far larger and can be entered as a higher maximum. The extra fuel you enter now sets how far along that line the part is.</p>'+
+ '<p>The plan is valued in blocks of 250 h. At this check and at every later check the options are keep running, repair, refurbish, remanufacture or replace. Each costs its price, its downtime at your machine-hour value and its service footprint, and leaves its residual. The best plan is found over every later check at once, so a choice now accounts for what it makes possible later. The one-interval rule is a benchmark: at each check, the circular option with the lowest CO₂e over the next interval only, so the gap to the best plan shows what planning ahead adds.</p>'+
+ '<p>The fixed strategies use one option at every check without the service rules. CO₂e is well-to-wheel diesel (3.24 kg/L) plus each service footprint. Costs are not discounted, so the cumulative curves add up directly.</p></details></div>';
 
 // ---------- component values
 const VAL=[['pmax','Maximum extra fuel','% of normal fuel',100],['onset','Extra fuel starts rising after','h',1],['full','Maximum reached after','h',1]];
 const OPTS=['repair','refurb','reman','replace'];
-const preset=()=>{const [wear,footprints]=($('trSet')?.value||'thesis|research').split('|');return{wear,footprints}};
-const okey=p=>p+'|'+$('trSet').value;
+const preset=()=>({wear:'research',footprints:'research'});
+const okey=p=>p;
 function compOf(p){const base=JSON.parse(JSON.stringify(T.settings(Object.assign({part:p},preset())).c)),o=over[okey(p)]||{};
  for(const k of ['pmax','onset','full'])if(o[k]!=null)base[k]=o[k];
  for(const g of ['co2','cost','down'])for(const a of OPTS)if(o[g+'_'+a]!=null)base[g][a]=o[g+'_'+a];
@@ -65,7 +63,7 @@ function compOf(p){const base=JSON.parse(JSON.stringify(T.settings(Object.assign
  return base}
 function valsHtml(p){
  const c=compOf(p),n=c.names,LAB={r:'Residual',co2:'Footprint',cost:'Price',down:'Downtime',rule:'Rule'},inp=(k,v,step,lab)=>'<input type="number" step="'+(step||'any')+'" min="0" data-k="'+k+'" value="'+(+v.toPrecision(3))+'" aria-label="'+esc(lab||k)+'">';
- const ps=preset(),wearSrc=ps.wear==='research'?'Wear: '+T.WEAR.research[p].src+'.':'Wear: '+SRC[p]+' The maximum follows the severe-fault cases of Huang et al. 2019 used in the thesis.',fpSrc=ps.footprints==='research'?'<ul class="trsrc">'+OPTS.map(a=>'<li><strong>'+esc(n[a])+'</strong>: '+esc(T.FOOTPRINT_SOURCES[p][a])+'</li>').join('')+'</ul>':'<p class="v13src">Footprints: thesis workbooks.</p>';
+ const wearSrc='Wear: '+T.WEAR.research[p].src+'.',fpSrc='<ul class="trsrc">'+OPTS.map(a=>'<li><strong>'+esc(n[a])+'</strong>: '+esc(T.FOOTPRINT_SOURCES[p][a])+'</li>').join('')+'</ul>';
  return '<p class="v13src">'+esc(wearSrc)+' Penalties are a share of normal fuel use. Prices and downtime are your settings.</p>'+
   '<div class="grid">'+VAL.map(([k,l,u,f])=>'<label>'+l+'<span class="v13inp">'+inp(k,c[k]*f,null,l)+'<small>'+u+'</small></span></label>').join('')+'</div>'+
   '<div class="scroll"><table class="trvals"><thead><tr><th scope="col">Option</th><th scope="col">Residual: good / typical / poor (% of normal fuel)</th><th scope="col">Footprint (kg CO₂e)</th><th scope="col">Price (€)</th><th scope="col">Downtime (h)</th><th scope="col">Rule: at most / min. hours apart / only above (% of max)</th></tr></thead><tbody>'+
@@ -139,7 +137,7 @@ function chart(res){
  const step=Math.max(S.interval,Math.ceil((tEnd-t0)/(small?4:8)/S.interval)*S.interval);
  for(let t=t0;t<tEnd-1;t+=step){g+='<line class="mk trck" x1="'+X(t)+'" x2="'+X(t)+'" y1="'+pt+'" y2="'+(H-pb)+'"/>';if(X(tEnd)-X(t)>50)g+='<text class="tk" x="'+X(t)+'" y="'+(H-pb+16)+'" text-anchor="'+(t===t0?'start':'middle')+'">'+nf(t)+'</text>'}
  g+='<text class="tk" x="'+X(tEnd)+'" y="'+(H-pb+16)+'" text-anchor="end">'+nf(tEnd)+'</text><text class="tk" x="'+((pl+W-pr)/2)+'" y="'+(H-4)+'" text-anchor="middle">Engine hours · '+esc(unit)+'</text>';
- const order=['continue','repair','refurb','reman','replace','thesis','best'];
+ const order=['continue','repair','refurb','reman','replace','myopic','best'];
  const lines=order.map(k=>{const s=res.strategies.find(x=>x.key===k),cls=SERIES.find(x=>x[0]===k)[1];let d='M'+X(t0).toFixed(1)+' '+Y(m==='pen'?get(s.series[0]):0).toFixed(1);
   s.series.forEach((p,i)=>{const tStart=i?s.series[i-1].t:t0;d+=m==='pen'?'L'+X(tStart).toFixed(1)+' '+Y(get(p)).toFixed(1)+'L'+X(p.t).toFixed(1)+' '+Y(get(p)).toFixed(1):'L'+X(p.t).toFixed(1)+' '+Y(get(p)).toFixed(1)});
   return '<path class="trl '+cls+'" fill="none" d="'+d+'"/>'}).join('');
@@ -164,7 +162,7 @@ function drawMap(o){
 // ---------- compute
 function compute(){
  const p=part(),c=compOf(p);
- if(shown!==p||shownSet!==$('trSet').value){shownSet=$('trSet').value;
+ if(shown!==p){
   if(shown!==p){if(shown){held[shown]={};KEEP.forEach(id=>held[shown][id]=$(id).value)}
   const h=held[p];KEEP.forEach(id=>{if(h)$(id).value=h[id];else if(id==='trP')$(id).value=String(+(c.pmax*50).toFixed(2));else if(id==='trR')$(id).value='0'})}
   else if(num('trP',0)>c.pmax*100)$('trP').value=String(+(c.pmax*50).toFixed(2));

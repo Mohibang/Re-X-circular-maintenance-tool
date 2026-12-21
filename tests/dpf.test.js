@@ -1,6 +1,6 @@
 // Tests for the RE-X 13 DPF life policy. Run: npm test
 const fs=require('fs'),path=require('path');
-const M=require('../v13model.js');
+const M=require('../dpfmodel.js');
 let fails=0;const check=(name,ok,info='')=>{console.log((ok?'PASS ':'FAIL ')+name+(info!==''?'  ['+info+']':''));if(!ok)fails++};
 const near=(a,b,t)=>Math.abs(a-b)<=t;
 
@@ -78,9 +78,9 @@ check('reasons for losing draws are computed, not stated',ures.lostDraws===0||Ar
 check('fault chance is labelled per 1,500 h',/per 1,500 h/.test(M.INFO.faultP.label));
 
 // 7. Styles: chart series keep their colours in the dark theme
-const css13=fs.readFileSync(path.join(__dirname,'..','v13.css'),'utf8');
+const css13=fs.readFileSync(path.join(__dirname,'..','lifeplan.css'),'utf8');
 check('dark theme keeps chart series colours',/html\.dark #v13Section svg\.chart path\.s1\{stroke:var\(--series-1\)\}/.test(css13));
-check('no illustrative wording shown in labels',['v12.js','extensions.js','audit.js','life.js','pilot.js'].every(f=>{const t=fs.readFileSync(path.join(__dirname,'..',f),'utf8');return !/'[^']*[Ii]llustrative (example|growth|boundary|interaction|slope)[^']*'/.test(t)}));
+check('no illustrative wording shown in labels',['operator.js','extensions.js','audit.js','life.js','pilot.js'].every(f=>{const t=fs.readFileSync(path.join(__dirname,'..',f),'utf8');return !/'[^']*[Ii]llustrative (example|growth|boundary|interaction|slope)[^']*'/.test(t)}));
 check('no illustrative wording in the interface',!/[Ii]llustrative scenario ·|'Illustrative scenario'\)/.test(fs.readFileSync(path.join(__dirname,'..','workspace.js'),'utf8')+fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8').replace("penSource:'Illustrative scenario'","")));
 
 // 8. The page
@@ -93,7 +93,7 @@ const dom=new JSDOM(fs.readFileSync(path.join(dir,'index.html'),'utf8'),{runScri
 const w=dom.window,d=w.document,$=id=>d.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const click=t=>[...d.querySelectorAll('button')].find(b=>b.textContent.trim()===t)?.click();
 w.addEventListener('load',()=>setTimeout(async()=>{
- check('brand says RE-X · 14',/RE-X · 14\.1/.test(d.querySelector('.brand').textContent));
+ check('brand says RE-X',/^RE-X$/.test(d.querySelector('.brand').textContent.trim()));
  click('Engineering');await wait(50);click('Life plan');await wait(400);
  check('life policy page shown',!$('v13Section').hidden);
  check('answer names an action now',/^NowKeep running|^Now(Air-pulse clean|Thermal clean|Remanufactured unit|New filter)/.test($('v13Answer').textContent),$('v13Answer').textContent.slice(0,40));
@@ -162,5 +162,5 @@ w.addEventListener('load',()=>setTimeout(async()=>{
  check('long help waits behind a button',tucked.length>3&&tucked.every(p=>p.hidden&&d.querySelector('[aria-controls="'+p.id+'"]')),tucked.filter(p=>!p.hidden||!d.querySelector('[aria-controls="'+p.id+'"]')).map(p=>p.id+(p.hidden?'':' shown')+': '+p.textContent.slice(0,60)).join(' | '));
  check('part cards carry icons',d.querySelectorAll('.parts button svg.rexicon').length===4);
  check('no script errors',errs.length===0,errs.slice(0,3).join(' | '));
- console.log(fails?fails+' FAILED':'All v13 tests passed');process.exit(fails?1:0);
+ console.log(fails?fails+' FAILED':'All DPF tests passed');process.exit(fails?1:0);
 },300));

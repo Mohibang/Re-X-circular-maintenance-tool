@@ -1,4 +1,4 @@
-// RE-X 13.2: life policy page. Plans the DPF over the remaining hours with v13model.js.
+// Life policy page for the DPF: plans the filter over the remaining hours with dpfmodel.js.
 (()=>{
 const M=window.rex13;if(!M)return;
 const $=id=>document.getElementById(id),root=$('v13Section');if(!root)return;

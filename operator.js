@@ -59,7 +59,7 @@ function show(){
  pressed(modeSeg,mode);pressed(unitSeg,unit);
  document.documentElement.classList.toggle('unknownMode',mode==='unknown');
 }
-// sections calculated from the extra fuel: in Unknown mode they assume zero (see v12.css .zeroFuel)
+// sections calculated from the extra fuel: in Unknown mode they assume zero (see operator.css .zeroFuel)
 ['results','postChart','timeCharts','uncertaintyResult','planResult','results10','jointResult','delta'].forEach(id=>{const b=$(id)?.closest('section.box');if(b)b.classList.add('zeroFuel')});
 function applyMode(m){
  if(m===mode&&!(m==='condition'&&!$('condOn').checked))return show();

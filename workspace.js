@@ -13,7 +13,7 @@ const RESEARCH_GROUPS=[[0,1],[2,3]]
 function make(tag,cls='',str=''){const n=document.createElement(tag);n.className=cls;n.innerHTML=str;return n}
 const ico=(n,c)=>window.rexIcons?window.rexIcons.icon(n,c):''
 function button(label,fn){const b=make('button');b.textContent=label;b.onclick=fn;return b}
-const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X · 14.1</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
+const header=make('header','', '<div class="shell"><div class="brand"><i></i>RE-X</div><nav aria-label="Workspace"></nav><div id="tools"></div></div>')
 main.before(header);header.querySelector('#tools').append(reset);reset.textContent='Reset component'
 const heading=make('div','heading','<h1></h1><div id="context"></div>'),steps=make('nav','steps'),layout=make('div','layout'),stage=make('div','stage'),aside=make('aside'),footer=make('div','footer')
 steps.setAttribute('aria-label','Workspace sections')
@@ -94,9 +94,9 @@ const roadmap=make('section','box roadmap','<h2>Scope and roadmap</h2>'+
  '</tbody></table></div>'+
  '<div class="roadgrid">'+[
   ['DPF','Ash is entered by hand. Next: read it from backpressure at a reference flow, regeneration frequency, oil use and cleaning weight; update each filter\'s own ash rate after every inspection; add core deposit, exchange stock and lead time; truck (Euro VI) warning and derate rules.'],
-  ['CAC','Fouling is gradual but most failures are sudden (header cracks, boost leaks). Has an inspection-and-trajectory plan on the thesis wear law. Next: a sudden-failure risk next to fouling; condition from intake temperature, boost and ambient signals; washing, flushing, pressure test, re-core and replacement as options.'],
-  ['EGR','Cooler fouling rises fast then levels off; a valve can stick; a coolant leak is a safety risk. Has an inspection-and-trajectory plan on the thesis wear law. Next: a levelling-off wear model, the leak as a high-consequence risk, an engine-without-EGR switch, and its effect on DPF soot and SCR NOx.'],
-  ['SCR','Driven by NOx compliance and inducement more than diesel. Has an inspection-and-trajectory plan on the thesis wear law. Next: conversion efficiency from the NOx sensors, permanent ageing and poisoning kept apart from reversible sulphur and urea deposits, DEF cost, and the DOC–DPF–SCR unit as one exchange.']
+  ['CAC','Fouling is gradual but most failures are sudden (header cracks, boost leaks). Has an inspection-and-trajectory plan with a straight-line wear law. Next: a sudden-failure risk next to fouling; condition from intake temperature, boost and ambient signals; washing, flushing, pressure test, re-core and replacement as options.'],
+  ['EGR','Cooler fouling rises fast then levels off; a valve can stick; a coolant leak is a safety risk. Has an inspection-and-trajectory plan with a straight-line wear law. Next: a levelling-off wear model, the leak as a high-consequence risk, an engine-without-EGR switch, and its effect on DPF soot and SCR NOx.'],
+  ['SCR','Driven by NOx compliance and inducement more than diesel. Has an inspection-and-trajectory plan with a straight-line wear law. Next: conversion efficiency from the NOx sensors, permanent ageing and poisoning kept apart from reversible sulphur and urea deposits, DEF cost, and the DOC–DPF–SCR unit as one exchange.']
  ].map(([c,t])=>'<div class="roadcard"><h3>'+ico(c,'part')+' '+c+'</h3><p>'+t+'</p></div>').join('')+'</div>'+
  '<h3>For every component</h3><ul class="roadlist">'+[
   ['Data link','Read condition from telematics (rFMS for trucks, ISO 15143-3 for off-road machines) and from a digital product passport or twin, with one data format per component.'],
